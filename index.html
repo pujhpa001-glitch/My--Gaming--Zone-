@@ -1,0 +1,346 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MY GAMING ZONE</title>
+
+<style>
+body{
+ margin:0;background:#050b18;color:white;
+ font-family:Arial;text-align:center
+}
+header{
+ background:#071b39;padding:20px;
+ border-bottom:2px solid #00bfff
+}
+h1{color:#00c8ff}
+section{padding:15px}
+.card{
+ background:#10213b;border:1px solid #008cff;
+ border-radius:15px;padding:18px;margin:12px
+}
+button{
+ background:#007bff;color:white;border:0;
+ border-radius:9px;padding:13px;margin:5px;
+ font-weight:bold;cursor:pointer
+}
+canvas{max-width:100%;touch-action:manipulation}
+#game canvas{width:100%;height:350px;display:block}
+.gamecanvas{
+ background:#07172a;border:1px solid #00bfff;
+ border-radius:10px;width:100%;height:auto;
+}
+a{color:#50cfff}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>🎮 MY GAMING ZONE</h1>
+<p>PLAY • EXPLORE • ENJOY</p>
+</header>
+
+<section>
+
+<h2>🔥 Play Inside Website</h2>
+
+<div class="card">
+<h3>🏃 3D Runner Game</h3>
+<p>Jump over obstacles and make a high score!</p>
+<div id="game"></div>
+<button onclick="startGame()">START GAME</button>
+<button onclick="jump()">JUMP</button>
+<p id="score">Score: 0</p>
+</div>
+
+<!-- BLOCK WORLD -->
+<div class="card">
+<h3>🌍 Block World</h3>
+<p>Build your own little block world!</p>
+<canvas id="world" class="gamecanvas"
+width="360" height="260"></canvas>
+<p id="blockinfo">Blocks: 0</p>
+<button onclick="blockMode='build'">🧱 BUILD</button>
+<button onclick="blockMode='dig'">⛏️ DIG</button>
+<button onclick="resetWorld()">RESET WORLD</button>
+<p>Tap the blocks to build or dig!</p>
+</div>
+
+<!-- SHOOTING GAME -->
+<div class="card">
+<h3>🎯 Target Shooter</h3>
+<p>Tap the moving targets to score points!</p>
+<canvas id="shooter" class="gamecanvas"
+width="360" height="260"></canvas>
+<p id="shootscore">Score: 0</p>
+<button onclick="startShooter()">START SHOOTING</button>
+<button onclick="stopShooter()">STOP</button>
+</div>
+
+<h2>🌍 Play Online Games</h2>
+
+<div class="card">
+<h3>🎮 Poki Games</h3>
+<a href="https://poki.com/" target="_blank">OPEN POKI</a>
+</div>
+
+<div class="card">
+<h3>🕹️ itch.io Games</h3>
+<a href="https://itch.io/games/free"
+target="_blank">EXPLORE FREE GAMES</a>
+</div>
+
+</section>
+
+<script type="module">
+import * as THREE from
+'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+
+const holder=document.getElementById('game');
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x08172d);
+scene.fog=new THREE.Fog(0x08172d,15,65);
+
+const camera=new THREE.PerspectiveCamera(65,1,0.1,100);
+camera.position.set(0,5,9);
+camera.lookAt(0,0,0);
+
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+holder.appendChild(renderer.domElement);
+
+function resize(){
+ const w=holder.clientWidth,h=350;
+ renderer.setSize(w,h,false);
+ camera.aspect=w/h;
+ camera.updateProjectionMatrix();
+}
+window.addEventListener('resize',resize);
+resize();
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x223355,2));
+const light=new THREE.DirectionalLight(0xffffff,2);
+light.position.set(4,8,5);
+scene.add(light);
+
+const ground=new THREE.Mesh(
+ new THREE.BoxGeometry(8,0.4,100),
+ new THREE.MeshStandardMaterial({color:0x183c60})
+);
+ground.position.set(0,-0.3,-35);
+scene.add(ground);
+
+const player=new THREE.Mesh(
+ new THREE.BoxGeometry(0.8,1,0.8),
+ new THREE.MeshStandardMaterial({color:0x00cfff})
+);
+player.position.set(0,0.5,2);
+scene.add(player);
+
+let obstacles=[],running=false,score=0;
+let velocity=0,air=false,spawn=0;
+
+function addObstacle(){
+ let o=new THREE.Mesh(
+  new THREE.BoxGeometry(1,1,1),
+  new THREE.MeshStandardMaterial({color:0xff334f})
+ );
+ o.position.set([-2,0,2][Math.floor(Math.random()*3)],0.5,-35);
+ scene.add(o);
+ obstacles.push(o);
+}
+
+function startGame(){
+ score=0;spawn=0;velocity=0;air=false;
+ obstacles.forEach(o=>scene.remove(o));
+ obstacles=[];
+ player.position.set(0,0.5,2);
+ running=true;
+}
+function jump(){
+ if(running&&!air){velocity=0.19;air=true;}
+}
+window.jump=jump;
+window.startGame=startGame;
+
+function move(d){
+ if(running)player.position.x=Math.max(-2,Math.min(2,player.position.x+d));
+}
+window.addEventListener('keydown',e=>{
+ if(e.code==='Space')jump();
+ if(e.key==='ArrowLeft'||e.key==='a')move(-2);
+ if(e.key==='ArrowRight'||e.key==='d')move(2);
+});
+
+let last=0;
+function animate(t){
+ requestAnimationFrame(animate);
+ let dt=Math.min((t-last)/16.67,2);last=t;
+
+ if(running){
+  score+=dt*0.1;
+  document.getElementById('score').textContent='Score: '+Math.floor(score);
+  if(++spawn>65){addObstacle();spawn=0;}
+
+  player.position.y+=velocity*dt;
+  velocity-=0.012*dt;
+  if(player.position.y<=0.5){
+   player.position.y=0.5;velocity=0;air=false;
+  }
+
+  obstacles.forEach(o=>{
+   o.position.z+=0.22*dt;
+   if(Math.abs(o.position.z-player.position.z)<0.8 &&
+   Math.abs(o.position.x-player.position.x)<0.85 &&
+   player.position.y<1.25){
+    running=false;
+    alert('Game Over! Score: '+Math.floor(score));
+   }
+  });
+
+  obstacles=obstacles.filter(o=>{
+   if(o.position.z>8){scene.remove(o);return false;}
+   return true;
+  });
+ }
+ renderer.render(scene,camera);
+}
+requestAnimationFrame(animate);
+</script>
+
+<script>
+// BLOCK WORLD
+const wc=document.getElementById('world');
+const wctx=wc.getContext('2d');
+let blockMode='build';
+let blocks=[];
+
+function resetWorld(){
+ blocks=[];
+ for(let y=6;y<8;y++){
+  for(let x=0;x<12;x++){
+   blocks.push({x,y,color:'#27834a'});
+  }
+ }
+ drawWorld();
+}
+function drawWorld(){
+ wctx.fillStyle='#78c9ff';
+ wctx.fillRect(0,0,360,260);
+
+ wctx.fillStyle='#fff';
+ wctx.fillRect(35,35,35,35);
+ wctx.fillRect(270,55,45,20);
+
+ blocks.forEach(b=>{
+  wctx.fillStyle=b.color;
+  wctx.fillRect(b.x*30,b.y*32,29,31);
+  wctx.strokeStyle='#10213b';
+  wctx.strokeRect(b.x*30,b.y*32,29,31);
+ });
+
+ wctx.fillStyle='#8b5a2b';
+ wctx.fillRect(160,145,30,55);
+ wctx.fillStyle='#00d5ff';
+ wctx.fillRect(160,115,30,30);
+
+ document.getElementById('blockinfo').textContent=
+ 'Blocks: '+blocks.length;
+}
+wc.addEventListener('pointerdown',e=>{
+ const r=wc.getBoundingClientRect();
+ const x=Math.floor((e.clientX-r.left)*360/r.width/30);
+ const y=Math.floor((e.clientY-r.top)*260/r.height/32);
+ if(x<0||x>11||y<0||y>7)return;
+
+ const i=blocks.findIndex(b=>b.x===x&&b.y===y);
+ if(blockMode==='dig'){
+  if(i>=0)blocks.splice(i,1);
+ }else{
+  if(i<0)blocks.push({x,y,color:
+   ['#27834a','#a76b39','#777','#e4c44b'][Math.floor(Math.random()*4)]});
+ }
+ drawWorld();
+});
+resetWorld();
+
+// TARGET SHOOTER
+const sc=document.getElementById('shooter');
+const sctx=sc.getContext('2d');
+let targets=[],shooting=false,shootScore=0,frame=0;
+
+function startShooter(){
+ shooting=true;
+ shootScore=0;
+ frame=0;
+ targets=[];
+ document.getElementById('shootscore').textContent='Score: 0';
+}
+function stopShooter(){
+ shooting=false;
+ drawShooter();
+}
+function drawShooter(){
+ sctx.fillStyle='#07172a';
+ sctx.fillRect(0,0,360,260);
+ sctx.fillStyle='#00cfff';
+ sctx.font='16px Arial';
+ sctx.fillText(shooting?'TAP THE TARGETS!':'Press START SHOOTING',85,25);
+
+ targets.forEach(t=>{
+  sctx.beginPath();
+  sctx.arc(t.x,t.y,17,0,Math.PI*2);
+  sctx.fillStyle='#ff334f';
+  sctx.fill();
+  sctx.beginPath();
+  sctx.arc(t.x,t.y,7,0,Math.PI*2);
+  sctx.fillStyle='white';
+  sctx.fill();
+ });
+}
+function shootLoop(){
+ if(shooting){
+  frame++;
+  if(frame%55===0){
+   targets.push({x:30+Math.random()*300,
+    y:60+Math.random()*165,dx:1+Math.random()*2});
+  }
+  targets.forEach(t=>t.x+=t.dx);
+  targets=targets.filter(t=>t.x<380);
+  drawShooter();
+ }
+ requestAnimationFrame(shootLoop);
+}
+sc.addEventListener('pointerdown',e=>{
+ if(!shooting)return;
+ const r=sc.getBoundingClientRect();
+ const x=(e.clientX-r.left)*360/r.width;
+ const y=(e.clientY-r.top)*260/r.height;
+ targets=targets.filter(t=>{
+  if(Math.hypot(t.x-x,t.y-y)<22){
+   shootScore++;
+   document.getElementById('shootscore').textContent=
+   'Score: '+shootScore;
+   return false;
+  }
+  return true;
+ });
+ drawShooter();
+});
+window.startShooter=startShooter;
+window.stopShooter=stopShooter;
+drawShooter();
+shootLoop();
+</script>
+
+<div style="padding:10px">
+<button onclick="jump()">⬆ JUMP</button>
+<button onclick="window.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft'}))">⬅ LEFT</button>
+<button onclick="window.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight'}))">➡ RIGHT</button>
+</div>
+
+</body>
+</html>
